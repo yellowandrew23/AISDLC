@@ -22,6 +22,7 @@ PIPELINE = [  # always updated
     ".github/aisdlc/gate.py",
     ".github/aisdlc/jev.py",
     ".claude/skills/style-review/SKILL.md",
+    ".claude/skills/dev-style/SKILL.md",
     ".claude/skills/write-spec/SKILL.md",
 ]
 CUSTOMISABLE = [  # only added if missing
