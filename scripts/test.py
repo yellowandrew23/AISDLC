@@ -16,7 +16,7 @@ def run(cmd):
 def check_python():
     print("== python scripts ==")
     ok = True
-    for path in sorted((ROOT / "scripts").glob("*.py")):
+    for path in sorted([*(ROOT / "scripts").glob("*.py"), *(ROOT / ".github/aisdlc").glob("*.py")]):
         try:
             compile(path.read_text(), str(path), "exec")
             print(f"ok  {path.relative_to(ROOT)}")
@@ -41,8 +41,13 @@ def check_workflows():
     return True
 
 
+def unit_tests():
+    print("== unit tests ==")
+    return run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", "."])
+
+
 def main():
-    results = [check_python(), check_workflows()]
+    results = [check_python(), unit_tests(), check_workflows()]
     if all(results):
         print("All checks passed.")
         return 0

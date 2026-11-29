@@ -1,35 +1,86 @@
 # AISDLC
 
-A personal AI-assisted dev lifecycle: write a spec in the PR, let Claude build it, and have GitHub merge it automatically when tests pass and Claude's review clears your rules.
+A personal AI-assisted dev lifecycle. You describe a feature; an agent writes the spec as a GitHub issue, builds it, gets it reviewed for correctness **and style**, fixes what the review flags, and merges it when your rules pass. When it can't get there, it starts over once, then hands it to you.
 
-## How a PR flows
+## The loop
 
-1. Open a PR whose description has a **Spec** and **Acceptance criteria** (the template prompts for them).
-2. `.github/workflows/pr-pipeline.yml` runs three jobs:
-   - **tests**: runs `TEST_COMMAND`.
-   - **review**: Claude reads the spec and the diff and returns a verdict, a confidence score and its worst finding. It posts a summary comment and fails the job if the verdict is `fail`.
-   - **merge**: if both passed, checks the rules and merges. If a rule isn't met, it comments why and leaves the PR for you.
-3. The rules are in the `env:` block at the top of the workflow:
+```
+ you (phone, desktop, anywhere)
+   │  "I want X"            write-spec skill
+   ▼
+ GitHub issue with a Spec ──► label agent-ready
+   │                                        build.yml
+   ▼
+ build agent: fresh branch from main, implements + tests, opens PR (label: agent)
+   │                                        pr-pipeline.yml
+   ▼
+ tests ─┐
+        ├──► gate ──► merge ─────────────────────────────► issue closes
+ review ┘     │
+ (spec, bugs, ├──► fix: same branch, up to 3 attempts ──► back to tests + review
+  slop meter) │        └─ still failing? close PR, delete branch,
+              │           rebuild from scratch (once) ──► back to the build agent
+              └──► human: comment why, label needs-human
+```
 
-   | Rule | Default |
-   |---|---|
-   | `MIN_CONFIDENCE` | 0.8 |
-   | `MAX_SEVERITY` | low |
-   | `MAX_CHANGED_LINES` | 300 |
-   | `PROTECTED_PATHS` | `.github/`, `.claude/`, `CLAUDE.md` never auto-merge |
-   | `no-automerge` label | forces a manual merge |
+### 1. Spec → issue
 
-## One-time setup (per GitHub account)
+The `write-spec` skill (`.claude/skills/write-spec/`) turns a description into an issue with **Spec**, **Acceptance criteria** and **Out of scope**, sized to fit in one PR, and labels it `agent-ready`. The issue template (`.github/ISSUE_TEMPLATE/agent-task.md`) has the same shape if you write one by hand.
+
+### 2. Build (`.github/workflows/build.yml`)
+
+Starts when an issue gets `agent-ready` (event-driven, so it's instant). An hourly sweep also picks up anything missed, and you can start it by hand from the Actions tab. Builds run one at a time. Claude only edits files and runs tests; the workflow commits, pushes, opens the PR, and starts the pipeline.
+
+### 3. Review and gate (`.github/workflows/pr-pipeline.yml`, `.github/aisdlc/gate.py`)
+
+- **tests** runs `TEST_COMMAND`.
+- **review**: Claude grades the diff against the spec (verdict, worst finding, confidence) and against `STYLE.md` using the `style-review` skill: a **style score** from 0 to 10 plus the **slop** it found.
+- **gate** turns those into one decision:
+
+| Decision | When |
+|---|---|
+| **merge** | tests pass, spec met, worst finding ≤ `MAX_SEVERITY`, style ≥ `MIN_STYLE_SCORE`, confidence ≥ `MIN_CONFIDENCE`, ≤ `MAX_CHANGED_LINES`, no protected paths, no `no-automerge` label |
+| **fix** | something code can fix failed (tests, spec, bugs, style) **and** it's an agent PR |
+| **human** | everything else: a rule only you can clear, no review result, or your own PR failed (the agent never pushes to your branches) |
+
+### 4. Fix loop and fresh start
+
+A **fix** sends the review's findings to Claude, which fixes them on the same branch, and the pipeline runs again. After `MAX_FIX_ATTEMPTS` (3) fixes, it stops patching: the PR is closed and its branch deleted, and the issue is rebuilt **from a fresh branch**. The new attempt is told what sank the last one. After `MAX_RESTARTS` (1) rebuilds, the issue gets `needs-human`.
+
+Worst case per issue: 2 builds × (1 review + 3 fixes) ≈ 16 Claude runs on your plan, then it stops.
+
+## Rules
+
+All in the `env:` block at the top of `pr-pipeline.yml`: `TEST_COMMAND`, `MIN_CONFIDENCE`, `MAX_SEVERITY`, `MIN_STYLE_SCORE`, `MAX_CHANGED_LINES`, `PROTECTED_PATHS`, `MERGE_METHOD`, `MAX_FIX_ATTEMPTS`, `MAX_RESTARTS`. `build.yml` has its own `TEST_COMMAND`.
+
+## Safety
+
+- Agents never change `.github/` or `.claude/`. The workflow strips those from their commits, and its token can't push workflow files anyway.
+- The gate's code is always taken from `main`, so a PR can't loosen its own gate. The Claude action also refuses to run on a PR that changes its workflow.
+- PRs from forks get tests only: no Claude, no fixes, no merge.
+- Only people with triage/write access can add labels, so only you can send work to the agent.
+- `merge` uses `--match-head-commit`, so only the exact commit that was reviewed gets merged.
+
+## Setup
 
 ```sh
 brew install gh && gh auth login
-claude setup-token        # uses your Claude Pro plan; copy the token it prints
+claude setup-token                       # with your Claude plan; copy the token
 ```
 
-## Add it to a repo
+For each repo:
 
-1. Install the Claude GitHub App on the repo: https://github.com/apps/claude
-2. `gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo <owner>/<repo>` (paste the token)
-3. For any repo other than this one: `python3 scripts/install_into.py /path/to/repo`, then set `TEST_COMMAND` in its copy of the workflow.
+```sh
+python3 scripts/install_into.py /path/to/repo --github OWNER/REPO   # files + labels + repo setting
+gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo OWNER/REPO               # paste the token
+```
 
-Each review uses your Claude Pro usage, which is shared with your interactive Claude Code sessions.
+and install the Claude GitHub App on it (https://github.com/apps/claude). Re-running `install_into.py` updates the pipeline but keeps the repo's own `env:` values and its `STYLE.md`.
+
+To use `write-spec` from any Claude Code session on your machine, link it into your user skills:
+
+```sh
+ln -s ~/Documents/AISDLC/.claude/skills/write-spec ~/.claude/skills/write-spec
+```
+
+Scheduled workflows in public repos are paused by GitHub after 60 days with no commits.
