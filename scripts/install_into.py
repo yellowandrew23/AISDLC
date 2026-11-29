@@ -20,7 +20,6 @@ PIPELINE = [  # always updated
     ".github/workflows/pr-pipeline.yml",
     ".github/workflows/build.yml",
     ".github/aisdlc/gate.py",
-    ".github/aisdlc/jev.py",
     ".claude/skills/style-review/SKILL.md",
     ".claude/skills/dev-style/SKILL.md",
     ".claude/skills/write-spec/SKILL.md",
