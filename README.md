@@ -70,6 +70,9 @@ All in the `env:` block at the top of `pr-pipeline.yml`: `TEST_COMMAND`, `MIN_CO
 - PRs from forks get tests only: no Claude, no fixes, no merge.
 - Only people with triage/write access can add labels, so only you can send work to the agent.
 - `merge` uses `--match-head-commit`, so only the exact commit that was reviewed gets merged.
+- Every run posts an **AISDLC pipeline** check on the PR's head commit (pending, then passed or failed, linked to the run), before `merge` runs. Agent PRs are reviewed by dispatched runs, which GitHub would otherwise only show under `main`.
+- A red **PR pipeline** check on an agent PR is not the pipeline: it's the duplicate run GitHub creates for the bot's push and holds for approval until it expires. The **AISDLC pipeline** check is the one that counts.
+- A build skips an issue that's closed or whose attempt branch already exists, so an issue sent twice is built once.
 
 ## Setup
 
