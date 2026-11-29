@@ -39,9 +39,15 @@ Starts when an issue gets `agent-ready` (event-driven, so it's instant). An hour
 
 | Decision | When |
 |---|---|
-| **merge** | tests pass, spec met, worst finding ≤ `MAX_SEVERITY`, style ≥ `MIN_STYLE_SCORE`, confidence ≥ `MIN_CONFIDENCE`, ≤ `MAX_CHANGED_LINES`, no protected paths, no `no-automerge` label |
+| **merge** | tests pass, spec met, worst finding ≤ `MAX_SEVERITY`, style ≥ `MIN_STYLE_SCORE`, confidence ≥ `MIN_CONFIDENCE`, ≤ `MAX_CHANGED_LINES`, no protected paths, no `no-automerge` label, **and then** Jev's p(safe to merge without a human) ≥ `JEV_MERGE_MIN` |
 | **fix** | something code can fix failed (tests, spec, bugs, style) **and** it's an agent PR |
-| **human** | everything else: a rule only you can clear, no review result, or your own PR failed (the agent never pushes to your branches) |
+| **human** | everything else: a rule only you can clear, no review result, your own PR failed (the agent never pushes to your branches), or Jev unsure or unavailable |
+
+### Jev: the last word on merges
+
+Claude's `confidence` is Claude rating itself, so "0.8" doesn't mean it's right 80% of the time. So when every other rule has passed, the gate asks [Jev](https://docs.typesafe.ai) one calibrated yes/no question (`.github/aisdlc/jev.py`): *is this safe to merge without a human?* The PR's facts go in as data: the review's verdict, findings and scores, changed lines and file paths. Below `JEV_MERGE_MIN` (0.7, TypeSafe's suggested "yes" band), or if Jev errors or has no key, the PR goes to you instead. It costs one cheap call per mergeable PR.
+
+The 0.7 threshold is a starting point, not a calibration: on two hand-made PRs, Jev gave a small tested eval change 0.79 and an auth change with a destructive migration 0.10. Tune it against real PRs.
 
 ### 4. Fix loop and fresh start
 
@@ -51,7 +57,7 @@ Worst case per issue: 2 builds × (1 review + 3 fixes) ≈ 16 Claude runs on you
 
 ## Rules
 
-All in the `env:` block at the top of `pr-pipeline.yml`: `TEST_COMMAND`, `MIN_CONFIDENCE`, `MAX_SEVERITY`, `MIN_STYLE_SCORE`, `MAX_CHANGED_LINES`, `PROTECTED_PATHS`, `MERGE_METHOD`, `MAX_FIX_ATTEMPTS`, `MAX_RESTARTS`. `build.yml` has its own `TEST_COMMAND`.
+All in the `env:` block at the top of `pr-pipeline.yml`: `TEST_COMMAND`, `MIN_CONFIDENCE`, `MAX_SEVERITY`, `MIN_STYLE_SCORE`, `MAX_CHANGED_LINES`, `PROTECTED_PATHS`, `MERGE_METHOD`, `MAX_FIX_ATTEMPTS`, `MAX_RESTARTS`, `JEV_MERGE_MIN`, `JEV_PROVIDER`, `JEV_MODEL`. `build.yml` has its own `TEST_COMMAND`.
 
 ## Safety
 
@@ -73,6 +79,7 @@ For each repo:
 ```sh
 python3 scripts/install_into.py /path/to/repo --github OWNER/REPO   # files + labels + repo setting
 gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo OWNER/REPO               # paste the token
+gh secret set OPENROUTER_API_KEY --repo OWNER/REPO                    # for the Jev veto (or set JEV_MERGE_MIN to "")
 ```
 
 and install the Claude GitHub App on it (https://github.com/apps/claude). Re-running `install_into.py` updates the pipeline but keeps the repo's own `env:` values and its `STYLE.md`.
