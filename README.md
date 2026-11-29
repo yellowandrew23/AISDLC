@@ -6,8 +6,8 @@ A personal AI-assisted dev lifecycle. You describe a feature; an agent writes th
 
 ```
  you (phone, desktop, anywhere)
-   │  "I want X"            write-spec skill
-   ▼
+   │  "I want X"   Idea issue ──► spec agent (spec.yml) ─┐   or   write-spec skill / Agent task issue
+   ▼                                                     ▼
  GitHub issue with a Spec ──► label agent-ready
    │                                        build.yml
    ▼
@@ -23,9 +23,15 @@ A personal AI-assisted dev lifecycle. You describe a feature; an agent writes th
               └──► human: comment why, label needs-human
 ```
 
-### 1. Spec → issue
+### 1. Idea → spec → issue
 
-The `write-spec` skill (`.claude/skills/write-spec/`) turns a description into an issue with **Spec**, **Acceptance criteria** and **Out of scope**, sized to fit in one PR, and labels it `agent-ready`. The issue template (`.github/ISSUE_TEMPLATE/agent-task.md`) has the same shape and adds the label itself, for writing one by hand.
+Three ways in, all producing the same spec format:
+
+- **Idea issue** (plain English, e.g. from your phone): the **Idea** template adds `agent-idea`. The spec agent (`.github/workflows/spec.yml`) reads the code, rewrites the issue into a spec by following the repo's `write-spec` skill (your words are kept at the bottom), and starts the build. Where your idea leaves something open, it picks the likely meaning and states the assumption in the spec.
+- **write-spec skill** in a Claude Code session: it writes the spec with you and files it.
+- **Agent task issue**: you write the spec yourself.
+
+The `write-spec` skill (`.claude/skills/write-spec/`) is the one definition of a good spec: it turns a description into an issue with **Spec**, **Acceptance criteria** and **Out of scope**, sized to fit in one PR, and labels it `agent-ready`. The issue template (`.github/ISSUE_TEMPLATE/agent-task.md`) has the same shape and adds the label itself, for writing one by hand.
 
 ### 2. Build (`.github/workflows/build.yml`)
 

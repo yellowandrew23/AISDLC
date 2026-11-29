@@ -19,6 +19,7 @@ SRC = Path(__file__).resolve().parent.parent
 PIPELINE = [  # always updated
     ".github/workflows/pr-pipeline.yml",
     ".github/workflows/build.yml",
+    ".github/workflows/spec.yml",
     ".github/aisdlc/gate.py",
     ".claude/skills/style-review/SKILL.md",
     ".claude/skills/dev-style/SKILL.md",
@@ -28,8 +29,10 @@ CUSTOMISABLE = [  # only added if missing
     "STYLE.md",
     ".github/pull_request_template.md",
     ".github/ISSUE_TEMPLATE/agent-task.md",
+    ".github/ISSUE_TEMPLATE/idea.md",
 ]
 LABELS = {
+    "agent-idea": ("c5def5", "Plain-English idea: the spec agent turns it into a spec"),
     "agent-ready": ("0e8a16", "Spec is ready: the build agent picks this up"),
     "agent-working": ("fbca04", "The build agent is working on this"),
     "agent": ("5319e7", "PR built by the AISDLC agent"),
