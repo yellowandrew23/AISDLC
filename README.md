@@ -53,7 +53,7 @@ Anything that breaks along the way (a crashed review, a failed push) fails the r
 
 ### 4. Fix loop and fresh start
 
-A **fix** sends the review's findings to Claude, which fixes them on the same branch, and the pipeline runs again. After `MAX_FIX_ATTEMPTS` (3) fixes, it stops patching: the PR is closed and its branch deleted, and the issue is rebuilt **from a fresh branch**. The new attempt is told what sank the last one. After `MAX_RESTARTS` (1) rebuilds, the issue gets `needs-human`.
+A **fix** sends the review's findings to Claude, which fixes them on the same branch, and the pipeline runs again. The re-review is anchored to the last one: it checks that the flagged problems were fixed and looks for new slop only in the lines changed since. Without that, a fresh reviewer finds a different nit each round and the loop never converges (seen on jev-command-guard#11: 8/10 four times, with the advice flip-flopping). After `MAX_FIX_ATTEMPTS` (3) fixes, it stops patching: the PR is closed and its branch deleted, and the issue is rebuilt **from a fresh branch**. The new attempt is told what sank the last one. After `MAX_RESTARTS` (1) rebuilds, the issue gets `needs-human`.
 
 Worst case per issue: 2 builds × (1 review + 3 fixes) ≈ 16 Claude runs on your plan, then it stops.
 
