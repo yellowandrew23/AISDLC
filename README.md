@@ -25,11 +25,11 @@ A personal AI-assisted dev lifecycle. You describe a feature; an agent writes th
 
 ### 1. Spec → issue
 
-The `write-spec` skill (`.claude/skills/write-spec/`) turns a description into an issue with **Spec**, **Acceptance criteria** and **Out of scope**, sized to fit in one PR, and labels it `agent-ready`. The issue template (`.github/ISSUE_TEMPLATE/agent-task.md`) has the same shape if you write one by hand.
+The `write-spec` skill (`.claude/skills/write-spec/`) turns a description into an issue with **Spec**, **Acceptance criteria** and **Out of scope**, sized to fit in one PR, and labels it `agent-ready`. The issue template (`.github/ISSUE_TEMPLATE/agent-task.md`) has the same shape and adds the label itself, for writing one by hand.
 
 ### 2. Build (`.github/workflows/build.yml`)
 
-Starts when an issue gets `agent-ready`. Builds run one at a time. Claude only edits files and runs tests; the workflow commits, pushes, opens the PR, and starts the pipeline.
+Starts when an issue gets `agent-ready`, which the **Agent task** issue template adds on submit, so opening an issue from that template (phone included) starts a build. Blank issues don't. Only labels added by someone with write access count, because the repo is public. Builds run one at a time. Claude only edits files and runs tests; the workflow commits, pushes, opens the PR, and starts the pipeline.
 
 ### 3. Review and gate (`.github/workflows/pr-pipeline.yml`, `.github/aisdlc/gate.py`)
 
