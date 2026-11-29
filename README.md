@@ -5,10 +5,10 @@ A personal AI-assisted dev lifecycle. You describe a feature; an agent writes th
 ## The loop
 
 ```
- you (phone, desktop, anywhere)
-   │  "I want X"   Idea issue ──► spec agent (spec.yml) ─┐   or   write-spec skill / Agent task issue
-   ▼                                                     ▼
- GitHub issue with a Spec ──► label agent-ready
+ you (phone, desktop, anywhere): open an issue, plain English or a spec
+   │                                        spec.yml
+   ▼
+ spec agent: not a change? comment and stop · plain English? rewrite into a spec · already a spec? as is
    │                                        build.yml
    ▼
  build agent: fresh branch from main, implements + tests, opens PR (label: agent)
@@ -25,17 +25,19 @@ A personal AI-assisted dev lifecycle. You describe a feature; an agent writes th
 
 ### 1. Idea → spec → issue
 
-Three ways in, all producing the same spec format:
+**Opening an issue is the only way in**, however you create it: the GitHub app, Claude Code on your phone, or the API. The spec agent (`.github/workflows/spec.yml`) runs on every new issue from someone with write access:
 
-- **Idea issue** (plain English, e.g. from your phone): the **Idea** template adds `agent-idea`. The spec agent (`.github/workflows/spec.yml`) reads the code, rewrites the issue into a spec by following the repo's `write-spec` skill (your words are kept at the bottom), and starts the build. Where your idea leaves something open, it picks the likely meaning and states the assumption in the spec.
-- **write-spec skill** in a Claude Code session: it writes the spec with you and files it.
-- **Agent task issue**: you write the spec yourself.
+- **plain English**: Claude reads the code and rewrites the issue into a spec by following the repo's `write-spec` skill. Your words are kept at the bottom, and where they leave something open it picks the likely meaning and states the assumption. Then it starts the build.
+- **already a spec** (from the **Agent task** template, or the `write-spec` skill with you in a Claude Code session): it starts the build.
+- **not a change request** (a note, question or test): it comments why and stops.
 
-The `write-spec` skill (`.claude/skills/write-spec/`) is the one definition of a good spec: it turns a description into an issue with **Spec**, **Acceptance criteria** and **Out of scope**, sized to fit in one PR, and labels it `agent-ready`. The issue template (`.github/ISSUE_TEMPLATE/agent-task.md`) has the same shape and adds the label itself, for writing one by hand.
+To retry an existing issue later (say, after `needs-human`), add the `agent-ready` label.
+
+The `write-spec` skill (`.claude/skills/write-spec/`) is the one definition of a good spec: it turns a description into an issue with **Spec**, **Acceptance criteria** and **Out of scope**, sized to fit in one PR, and labels it `agent-ready`. The **Agent task** template (`.github/ISSUE_TEMPLATE/agent-task.md`) has the same shape, for writing one by hand.
 
 ### 2. Build (`.github/workflows/build.yml`)
 
-Starts when an issue gets `agent-ready`, which the **Agent task** issue template adds on submit, so opening an issue from that template (phone included) starts a build. Blank issues don't. Only labels added by someone with write access count, because the repo is public. Builds run one at a time. Claude only edits files and runs tests; the workflow commits, pushes, opens the PR, and starts the pipeline.
+Started by the spec agent for each new issue, by the fix job to rebuild from scratch, or by the `agent-ready` label to retry an issue. Only people with write access can start the agents, because the repo is public. Builds run one at a time. Claude only edits files and runs tests; the workflow commits, pushes, opens the PR, and starts the pipeline.
 
 ### 3. Review and gate (`.github/workflows/pr-pipeline.yml`, `.github/aisdlc/gate.py`)
 

@@ -29,11 +29,9 @@ CUSTOMISABLE = [  # only added if missing
     "STYLE.md",
     ".github/pull_request_template.md",
     ".github/ISSUE_TEMPLATE/agent-task.md",
-    ".github/ISSUE_TEMPLATE/idea.md",
 ]
 LABELS = {
-    "agent-idea": ("c5def5", "Plain-English idea: the spec agent turns it into a spec"),
-    "agent-ready": ("0e8a16", "Spec is ready: the build agent picks this up"),
+    "agent-ready": ("0e8a16", "Retry: build this existing issue"),
     "agent-working": ("fbca04", "The build agent is working on this"),
     "agent": ("5319e7", "PR built by the AISDLC agent"),
     "needs-human": ("d93f0b", "The agent gave up or a rule needs a person"),
